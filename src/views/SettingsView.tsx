@@ -144,7 +144,7 @@ export function SettingsView({ notify, onDataChanged, theme, onThemeChange }: Pr
           </section>
 
           <section className="card overflow-hidden">
-            <div className="bg-[#173d2a] px-6 py-5 text-[#f6f2e7]"><div className="flex items-center justify-between"><div><div className="text-[9px] font-bold uppercase tracking-[.2em] text-[#a9c4b2]">American Grove</div><h2 className="display mt-1 text-xl font-semibold">关于这座私人林间</h2></div><span className="rounded-full border border-white/15 px-2.5 py-1 font-mono text-[9px] text-[#c2d6c8]">v0.1.0</span></div></div>
+            <div className="bg-[#173d2a] px-6 py-5 text-[#f6f2e7]"><div className="flex items-center justify-between"><div><div className="text-[9px] font-bold uppercase tracking-[.2em] text-[#a9c4b2]">American Grove</div><h2 className="display mt-1 text-xl font-semibold">关于这座私人林间</h2></div><span className="rounded-full border border-white/15 px-2.5 py-1 font-mono text-[9px] text-[#c2d6c8]">v0.2.0</span></div></div>
             <div className="space-y-3 p-5 text-[11px] leading-relaxed text-muted">
               <div className="flex items-start gap-2"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-forest" /><span>本地优先：学习数据保存在 SQLite，AI 只在你主动生成词卡时调用所配置的兼容接口。</span></div>
               <div className="flex items-start gap-2"><Monitor size={14} className="mt-0.5 shrink-0 text-forest" /><span>首期目标：macOS Universal，同时支持 Intel x86_64 与 Apple Silicon arm64。</span></div>

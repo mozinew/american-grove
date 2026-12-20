@@ -63,7 +63,7 @@ export function Sidebar({ view, onNavigate, dueCount }: { view: ViewName; onNavi
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-white/[.06]"><Settings size={16} /></span>
           <span><span className="block text-[13px] font-semibold">设置</span><span className="block text-[9px] uppercase tracking-[.14em] opacity-60">Preferences</span></span>
         </button>
-        <div className="mt-3 flex items-center justify-between px-3 text-[9px] tracking-wide text-[var(--sidebar-muted)]/60"><span>LOCAL · PRIVATE</span><span>v0.1.0</span></div>
+        <div className="mt-3 flex items-center justify-between px-3 text-[9px] tracking-wide text-[var(--sidebar-muted)]/60"><span>LOCAL · PRIVATE</span><span>v0.2.0</span></div>
       </div>
     </aside>
   );

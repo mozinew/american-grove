@@ -4,6 +4,8 @@
 
 应用把「分级音视频/文档 → AB 复读 → AI 结构化词卡 → SM-2 记忆复习 → 专注森林 → MCP 外部读写」放在同一份本地数据上。学习数据默认不离开电脑；只有主动生成词卡时才会调用你配置的兼容 LLM 接口。
 
+版本记录见 [CHANGELOG.md](CHANGELOG.md)，当前版本说明见 [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md)。
+
 ## 已实现范围
 
 | 模块 | 实现 |
@@ -110,14 +112,14 @@ python3 scripts/check_public_hygiene.py \
 主要交付物：
 
 ```text
-target/universal-apple-darwin/release/bundle/dmg/American Grove_0.1.0_universal.dmg
+target/universal-apple-darwin/release/bundle/dmg/American Grove_0.2.0_universal.dmg
 ```
 
 Tauri 在生成 DMG 后会清理中间 `.app`。需要单独保留 `.app` 时，把 `--bundles dmg` 改为 `--bundles app`。验证 DMG 内可执行文件同时包含 Intel 与 Apple Silicon：
 
 ```bash
 MOUNT=$(mktemp -d /tmp/american-grove-dmg.XXXXXX)
-hdiutil attach "target/universal-apple-darwin/release/bundle/dmg/American Grove_0.1.0_universal.dmg" \
+hdiutil attach "target/universal-apple-darwin/release/bundle/dmg/American Grove_0.2.0_universal.dmg" \
   -mountpoint "$MOUNT" -nobrowse -quiet
 lipo -archs "$MOUNT/American Grove.app/Contents/MacOS/american-grove"
 # x86_64 arm64
@@ -238,7 +240,7 @@ API Key 与 MCP Token 不属于 SQLite，因此不会出现在导出文件中。
 - 不包含在线爬虫、Little Fox 官网登录抓取、云同步或多人词库；导入只处理你本地有权使用的素材。
 - 不包含托管 LLM Key；需要用户自行配置 OpenAI 兼容服务。断网时课程、播放器、复习、森林、备份与 MCP 查询均可用，只有新建 AI 词卡需要网络。
 - 没有 OCR、视频转码或代码签名证书；扫描 PDF 和 WKWebView 不支持的媒体编码需先转换。
-- 当前为 `0.1.0` 首期实现，未配置开发者证书时 macOS 可能提示确认打开未公证应用。
+- 当前为 `0.2.0` 版本，未配置开发者证书时 macOS 可能提示确认打开未公证应用。
 
 ## 公开协作与隐私卫生
 

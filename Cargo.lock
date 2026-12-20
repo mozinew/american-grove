@@ -49,7 +49,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "american-grove"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "american-grove-core",
  "chrono",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "american-grove-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "chrono",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "american-grove-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "american-grove-core",
  "serde",
