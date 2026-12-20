@@ -1,0 +1,29 @@
+target/
+**/target/
+/node_modules/
+/dist/
+ui/node_modules/
+ui/dist/
+.DS_Store
+*.log
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+.test-artifacts/
+
+# Local-only user material and generated deliverables. Release assets belong on
+# GitHub Releases, never in source history.
+/输出/
+/发布/
+/work/
+*.dmg
+*.p12
+*.cer
+*.mobileprovision
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/

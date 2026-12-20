@@ -1,0 +1,23 @@
+[package]
+name = "american-grove-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "american_grove_core"
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+pdf-extract = "0.8"
+
+[dev-dependencies]
+tempfile = "3"

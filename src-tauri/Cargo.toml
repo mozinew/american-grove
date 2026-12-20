@@ -1,0 +1,24 @@
+[package]
+name = "american-grove"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "American Grove - a local-first American English learning desktop client"
+
+[lib]
+name = "american_grove_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+american-grove-core = { path = "../crates/core-db" }
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tokio.workspace = true

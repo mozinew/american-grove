@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:02,350
+Hey, no worries. Take your time.
+
+2
+00:00:02,350 --> 00:00:05,200
+We are just having a quick morning huddle before the day starts.
+
+3
+00:00:05,200 --> 00:00:08,850
+Grab a coffee, and let us talk through the plan.

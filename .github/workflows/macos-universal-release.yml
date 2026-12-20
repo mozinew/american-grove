@@ -1,0 +1,103 @@
+name: macOS Universal Release (Tauri v2)
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "migrations/**"
+      - "seeds/**"
+      - "src-tauri/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/macos-universal-release.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: macos-universal-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-universal:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: macos-universal
+      - run: npm ci
+      - name: Check tracked files for personal data and credentials
+        run: npm run check:privacy
+      - name: Configure public-safe Rust build paths
+        run: |
+          echo "RUSTFLAGS=--remap-path-prefix=${HOME}=/home/builder --remap-path-prefix=${GITHUB_WORKSPACE}=/workspace" >> "$GITHUB_ENV"
+      - name: Verify both macOS architectures compile
+        run: |
+          cargo check --workspace --target aarch64-apple-darwin
+          cargo check --workspace --target x86_64-apple-darwin
+      - name: Run Rust contract tests
+        run: cargo test --workspace
+      - name: Build unsigned Universal DMG (pull requests and manual runs)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: npm run build:universal
+      - name: Build and draft Universal release (version tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: .
+          args: --target universal-apple-darwin --bundles dmg
+          tagName: v__VERSION__
+          releaseName: "American Grove v__VERSION__ (macOS Universal)"
+          releaseBody: "macOS Universal (.dmg) supporting both Apple Silicon (arm64) and Intel (x86_64)."
+          releaseDraft: true
+          prerelease: false
+      - name: Verify Universal Mach-O architectures inside the DMG
+        run: |
+          DMG_PATH=$(find target/universal-apple-darwin/release/bundle/dmg -name "*.dmg" | head -n 1)
+          test -n "$DMG_PATH"
+          MOUNT_DIR=$(mktemp -d /tmp/ag_dmg_XXXXXX)
+          hdiutil attach "$DMG_PATH" -mountpoint "$MOUNT_DIR" -nobrowse -quiet
+          APP_PATH=$(find "$MOUNT_DIR" -maxdepth 1 -name "*.app" | head -n 1)
+          BIN_PATH=$(find "$APP_PATH/Contents/MacOS" -maxdepth 1 -type f | head -n 1)
+          lipo -info "$BIN_PATH"
+          ARCHS=$(lipo -archs "$BIN_PATH")
+          echo "Detected architectures: $ARCHS"
+          echo "$ARCHS" | grep -q "x86_64"
+          echo "$ARCHS" | grep -q "arm64"
+          python3 scripts/check_public_hygiene.py --binary "$BIN_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH" || true
+          if [[ "${{ startsWith(github.ref, 'refs/tags/v') }}" == "true" ]]; then
+            spctl -a -vv --type execute "$APP_PATH"
+          fi
+          hdiutil detach "$MOUNT_DIR" -quiet || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: american-grove-macos-universal-dmg
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
