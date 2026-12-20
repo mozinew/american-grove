@@ -16,6 +16,24 @@ const EP03_DOCX: &[u8] = include_bytes!("../resources/samples/ep03_notes.docx");
 /// desktop first run we materialize bundled offline narration and notes inside
 /// app-data so the sample course is immediately playable and searchable.
 pub async fn install_demo_assets(state: &AppState, app_data: &Path) -> Result<(), ApiError> {
+    // The bundled sample is optional onboarding data, not a schema invariant.
+    // Users may have removed the sample course or created their own course
+    // with different ids. Only seed demo files when the complete original
+    // sample (series 1 and lessons 1, 2, 3) is still present.
+    let sample_lessons: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(1)
+          FROM lessons l
+          JOIN levels lv ON lv.id = l.level_id
+          JOIN series s ON s.id = lv.series_id
+         WHERE s.id = 1 AND lv.series_id = 1 AND l.id IN (1, 2, 3)
+        "#,
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    if sample_lessons != 3 {
+        return Ok(());
+    }
     let demo_dir = app_data.join("library").join("demo");
     std::fs::create_dir_all(&demo_dir)?;
     let ep01_wav = demo_dir.join("ep01.wav");

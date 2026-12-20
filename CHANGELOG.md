@@ -29,6 +29,10 @@ All notable changes to American Grove are documented here. The format follows [K
 
 - Publishing continues to remap local build paths and scan both tracked text and final Universal binaries.
 
+### Fixed
+
+- Existing user databases without the original onboarding lessons no longer fail during startup demo seeding.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
