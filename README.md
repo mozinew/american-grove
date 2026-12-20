@@ -13,6 +13,7 @@
 | macOS 桌面端 | Tauri v2 原生窗口、系统托盘与到期角标、点击通知直达复习页、关闭窗口后驻留托盘、浅色/深色/跟随系统 |
 | 课程 | 通用 Series → Level → Lesson CRUD；手动建课/建分级；课程与分级可选封面、简介；按分级批量上传音视频、字幕、PDF、Word 与文本；导入本地文件夹与 ZIP；兼容 Little Fox 离线素材组织方式 |
 | 目录同步 | 每门课程拥有应用受管镜像；导入文件夹自动建立同步关系，也可为自建课程绑定本地文件夹；手动同步 + 每门课程独立自动同步开关与间隔；外部新增/修改/删除/重命名自动融合；双方冲突保留两版并由用户选择外部或软件为准；按 Level 展示文件名，应用内重命名双向回写电脑文件夹 |
+| Level 目录树 | 每个 Level 可独立关联一个本地文件夹；支持“多门课程 → Audio/Video/Words/Text…”任意深度目录；空目录与真实层级双向镜像；在选中文件夹批量上传、新建/重命名文件夹、手动/自动同步、冲突选择和文件重命名回写 |
 | 素材与文本 | 音频、视频、SRT/VTT、PDF、DOCX、TXT/Markdown；导入时提取字幕、Word 与 PDF 正文；SQLite FTS5 全文检索并保留 LIKE 回退 |
 | 播放器 | 音频/视频播放、字幕与文档阅读、拖动选择词句、A 设起点、B 设终点并循环、R 重播、快捷键、AB 片段持久化与循环次数记录 |
 | AI 词卡 | OpenAI Chat Completions 兼容接口；可配置 Base URL、模型与 Key；严格 JSON Schema；幂等入库、例句与语境去重合并、保留 SM-2 进度；非法返回值返回 `ERR_AI_SCHEMA` 且不写库 |
@@ -165,6 +166,15 @@ SRT/VTT 会去掉时间码、序号和标记；DOCX 读取 `word/document.xml` �
 - **等级与课程资料**：课程已有 `description/cover_path`；分级使用独立 `level_profiles` 侧表保存可选简介和封面。封面会复制到 `library/covers`，不依赖用户原始图片路径。
 
 核心契约测试位于 `crates/core-db/tests/course_sync_contract.rs`，覆盖手动建课、批量上传与分组、封面/简介、备份恢复、外部新增/修改/删除/重命名、双向推送与回写、两类冲突选择以及自动同步间隔。
+
+### Level 级多层级目录
+
+- 未关联的 Level 显示“关联本地文件夹”；关联后应用在 `library/levels/series-…/level-…` 建立受管镜像。
+- 本地目录直接与 Level 根对应，不强制改写为固定结构；例如 `Course A/Audio/lesson.mp3`、`Course A/Video/lesson.mp4`、`Course A/Words/words.pdf`、`Course B/Text/notes.txt` 会按真实层级显示。
+- 文件按最上层目录自动映射到可打开的 Lesson（根目录文件归入 `Root Files`），更深的目录只作为展示与管理层级保留。
+- 每个 Level 可独立设置自动同步开关与间隔；手动同步递归对齐文件、空目录、修改、删除与冲突。
+- 可在任意选中的嵌套文件夹中批量上传，也可创建或重命名文件夹；这些操作会同步到软件镜像与关联本地目录。
+- 冲突期间两边文件都保留，用户逐项选择“以本地文件夹为准”或“以软件内容为准”。
 
 ## AI 配置
 

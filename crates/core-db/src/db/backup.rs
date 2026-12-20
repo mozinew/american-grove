@@ -200,6 +200,9 @@ pub async fn restore_snapshot(state: &AppState, source: &str) -> Result<RestoreI
         "level_profiles",
         "course_asset_meta",
         "sync_conflicts",
+        "level_folder_bindings",
+        "level_file_meta",
+        "level_sync_conflicts",
     ];
     let restored_optional = optional_tables
         .iter()
@@ -208,6 +211,9 @@ pub async fn restore_snapshot(state: &AppState, source: &str) -> Result<RestoreI
     let restore_result: Result<(), ApiError> = async {
         let mut tx = connection.begin().await?;
         for table in [
+            "level_sync_conflicts",
+            "level_file_meta",
+            "level_folder_bindings",
             "sync_conflicts",
             "course_asset_meta",
             "course_sync_settings",
@@ -265,7 +271,26 @@ pub async fn restore_snapshot(state: &AppState, source: &str) -> Result<RestoreI
                 .execute(&mut *tx)
                 .await?;
         }
+        if backup_tables.contains("level_folder_bindings") {
+            sqlx::query("INSERT INTO main.level_folder_bindings (level_id, series_id, external_root, managed_root, auto_sync_enabled, sync_interval_sec, last_sync_at, last_sync_status, last_sync_message, updated_at) SELECT level_id, series_id, external_root, managed_root, auto_sync_enabled, sync_interval_sec, last_sync_at, last_sync_status, last_sync_message, updated_at FROM restore_db.level_folder_bindings")
+                .execute(&mut *tx)
+                .await?;
+        }
+        if backup_tables.contains("level_file_meta") {
+            sqlx::query("INSERT INTO main.level_file_meta (asset_id, level_id, series_id, relative_path, file_name, checksum, size_bytes, mtime, origin, last_synced_at) SELECT asset_id, level_id, series_id, relative_path, file_name, checksum, size_bytes, mtime, origin, last_synced_at FROM restore_db.level_file_meta")
+                .execute(&mut *tx)
+                .await?;
+        }
+        if backup_tables.contains("level_sync_conflicts") {
+            sqlx::query("INSERT INTO main.level_sync_conflicts (id, level_id, relative_path, kind, external_exists, managed_exists, external_checksum, managed_checksum, external_size, managed_size, external_mtime, managed_mtime, created_at) SELECT id, level_id, relative_path, kind, external_exists, managed_exists, external_checksum, managed_checksum, external_size, managed_size, external_mtime, managed_mtime, created_at FROM restore_db.level_sync_conflicts")
+                .execute(&mut *tx)
+                .await?;
+        }
         sqlx::query("INSERT OR IGNORE INTO main.schema_migrations (version, applied_at) VALUES ('0003_course_sync', ?1)")
+            .bind(Utc::now().timestamp())
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("INSERT OR IGNORE INTO main.schema_migrations (version, applied_at) VALUES ('0004_level_folders', ?1)")
             .bind(Utc::now().timestamp())
             .execute(&mut *tx)
             .await?;

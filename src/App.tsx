@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Bell, Brain, Command, Leaf, Sparkles, X } from "lucide-react";
 import { api, isTauri, toApiError } from "./lib/api";
-import type { DashboardOverview, SeriesDto, SyncResult, ViewName } from "./types";
+import type { DashboardOverview, LevelSyncResult, SeriesDto, SyncResult, ViewName } from "./types";
 import { BrandMark, Sidebar, Spinner, type ToastData } from "./components/Ui";
 import { RightRail } from "./components/RightRail";
 import { HomeView } from "./views/HomeView";
@@ -69,6 +69,11 @@ export default function App() {
         void refreshCourses();
         if (event.payload.conflicts.length > 0) notify(event.payload.message, "info");
         else if (event.payload.added + event.payload.updated + event.payload.deleted + event.payload.renamed > 0) notify("自动同步：" + event.payload.message, "success");
+      }),
+      listen<LevelSyncResult>("level-sync-updated", (event) => {
+        void refreshCourses();
+        if (event.payload.conflicts.length > 0) notify(event.payload.message, "info");
+        else if (event.payload.added + event.payload.updated + event.payload.deleted + event.payload.pushed + event.payload.pulled > 0) notify("分级自动同步：" + event.payload.message, "success");
       }),
     ]).then((unlisteners) => { if (disposed) unlisteners.forEach((fn) => fn()); else cleanup = unlisteners; });
     return () => { disposed = true; cleanup.forEach((fn) => fn()); };

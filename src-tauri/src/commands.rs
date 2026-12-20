@@ -20,6 +20,11 @@ use american_grove_core::db::forest::{
     CompleteFocusInput, CompleteFocusOutput, ForestOverview, ForestTreeDto, PlantTreeInput,
     StartFocusInput, StartFocusOutput,
 };
+use american_grove_core::db::level_folders::{
+    add_files_to_level_folder, bind_level_folder, configure_level_auto_sync, create_level_folder,
+    list_level_conflicts, rename_level_folder, resolve_level_conflict, sync_level_folder,
+    LevelFolderBinding, LevelSyncConflict, LevelSyncResult, LevelUploadOutput,
+};
 use american_grove_core::db::settings::{
     save_llm_settings, save_pomodoro_settings, settings_overview_with_status, LlmSettingsView,
     PomodoroConfig, SaveLlmSettingsInput, SettingsOverview,
@@ -86,6 +91,51 @@ pub struct RenameAssetInput {
 pub struct CoverInput {
     pub id: i64,
     pub source_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BindLevelFolderInput {
+    pub level_id: i64,
+    pub source_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LevelAutoSyncInput {
+    pub level_id: i64,
+    pub auto_sync_enabled: bool,
+    pub sync_interval_sec: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LevelFolderCreateInput {
+    pub level_id: i64,
+    pub parent_path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LevelFolderRenameInput {
+    pub level_id: i64,
+    pub relative_path: String,
+    pub new_name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LevelFolderUploadInput {
+    pub level_id: i64,
+    pub target_folder: String,
+    pub file_paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LevelConflictResolveInput {
+    pub conflict_id: i64,
+    pub choice: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LevelIdInput {
+    pub level_id: i64,
 }
 
 fn internal(error: impl std::fmt::Display) -> ApiError {
@@ -334,6 +384,90 @@ pub async fn cmd_rename_course_asset(
 ) -> Result<RenameAssetOutput, ApiError> {
     let library_root = app.path().app_data_dir().map_err(internal)?.join("library");
     rename_course_asset(&state, input.asset_id, &input.new_name, &library_root).await
+}
+
+#[tauri::command]
+pub async fn cmd_bind_level_folder(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    input: BindLevelFolderInput,
+) -> Result<LevelFolderBinding, ApiError> {
+    let library_root = app.path().app_data_dir().map_err(internal)?.join("library");
+    bind_level_folder(&state, input.level_id, &input.source_path, &library_root).await
+}
+
+#[tauri::command]
+pub async fn cmd_configure_level_auto_sync(
+    state: tauri::State<'_, AppState>,
+    input: LevelAutoSyncInput,
+) -> Result<LevelFolderBinding, ApiError> {
+    configure_level_auto_sync(
+        &state,
+        input.level_id,
+        input.auto_sync_enabled,
+        input.sync_interval_sec,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn cmd_sync_level_folder(
+    state: tauri::State<'_, AppState>,
+    input: LevelIdInput,
+) -> Result<LevelSyncResult, ApiError> {
+    sync_level_folder(&state, input.level_id).await
+}
+
+#[tauri::command]
+pub async fn cmd_level_sync_conflicts(
+    state: tauri::State<'_, AppState>,
+    input: LevelIdInput,
+) -> Result<Vec<LevelSyncConflict>, ApiError> {
+    list_level_conflicts(&state, input.level_id).await
+}
+
+#[tauri::command]
+pub async fn cmd_resolve_level_sync_conflict(
+    state: tauri::State<'_, AppState>,
+    input: LevelConflictResolveInput,
+) -> Result<Vec<LevelSyncConflict>, ApiError> {
+    resolve_level_conflict(&state, input.conflict_id, &input.choice).await
+}
+
+#[tauri::command]
+pub async fn cmd_create_level_folder(
+    state: tauri::State<'_, AppState>,
+    input: LevelFolderCreateInput,
+) -> Result<String, ApiError> {
+    create_level_folder(&state, input.level_id, &input.parent_path, &input.name).await
+}
+
+#[tauri::command]
+pub async fn cmd_rename_level_folder(
+    state: tauri::State<'_, AppState>,
+    input: LevelFolderRenameInput,
+) -> Result<String, ApiError> {
+    rename_level_folder(
+        &state,
+        input.level_id,
+        &input.relative_path,
+        &input.new_name,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn cmd_add_files_to_level_folder(
+    state: tauri::State<'_, AppState>,
+    input: LevelFolderUploadInput,
+) -> Result<LevelUploadOutput, ApiError> {
+    add_files_to_level_folder(
+        &state,
+        input.level_id,
+        &input.target_folder,
+        &input.file_paths,
+    )
+    .await
 }
 
 #[tauri::command]

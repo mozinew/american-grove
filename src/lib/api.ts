@@ -5,6 +5,7 @@ import type {
   FlashcardDto, ForestOverview, ForestTreeDto, ImportBatchOutput, LessonDetailDto, LessonDto, RestoreInfo, ReviewStats,
   SearchHitDto, SeriesDto, SettingsOverview, SubmitReviewOutput, TreeSpeciesDto, EntryType,
   BatchUploadOutput, CourseSyncSettings, RenameAssetOutput, SyncConflictDto, SyncResult,
+  LevelFolderBinding, LevelSyncConflict, LevelSyncResult, LevelUploadOutput,
 } from "../types";
 
 export function isTauri(): boolean {
@@ -50,6 +51,14 @@ export const api = {
   resolveConflict: (conflictId: number, choice: "external" | "managed") => call<SyncConflictDto[]>("cmd_resolve_sync_conflict", { input: { conflict_id: conflictId, choice } }),
   addFilesToLevel: (levelId: number, filePaths: string[]) => call<BatchUploadOutput>("cmd_add_files_to_level", { input: { level_id: levelId, file_paths: filePaths } }),
   renameAsset: (assetId: number, newName: string) => call<RenameAssetOutput>("cmd_rename_course_asset", { input: { asset_id: assetId, new_name: newName } }),
+  bindLevelFolder: (levelId: number, sourcePath: string) => call<LevelFolderBinding>("cmd_bind_level_folder", { input: { level_id: levelId, source_path: sourcePath } }),
+  configureLevelAutoSync: (levelId: number, enabled: boolean, intervalSec: number) => call<LevelFolderBinding>("cmd_configure_level_auto_sync", { input: { level_id: levelId, auto_sync_enabled: enabled, sync_interval_sec: intervalSec } }),
+  syncLevelFolder: (levelId: number) => call<LevelSyncResult>("cmd_sync_level_folder", { input: { level_id: levelId } }),
+  levelConflicts: (levelId: number) => call<LevelSyncConflict[]>("cmd_level_sync_conflicts", { input: { level_id: levelId } }),
+  resolveLevelConflict: (conflictId: number, choice: "external" | "managed") => call<LevelSyncConflict[]>("cmd_resolve_level_sync_conflict", { input: { conflict_id: conflictId, choice } }),
+  createLevelFolder: (levelId: number, parentPath: string, name: string) => call<string>("cmd_create_level_folder", { input: { level_id: levelId, parent_path: parentPath, name } }),
+  renameLevelFolder: (levelId: number, relativePath: string, newName: string) => call<string>("cmd_rename_level_folder", { input: { level_id: levelId, relative_path: relativePath, new_name: newName } }),
+  uploadLevelFolderFiles: (levelId: number, targetFolder: string, filePaths: string[]) => call<LevelUploadOutput>("cmd_add_files_to_level_folder", { input: { level_id: levelId, target_folder: targetFolder, file_paths: filePaths } }),
   abCreate: (assetId: number, startMs: number, endMs: number, label?: string) => call("cmd_ab_create", { input: { asset_id: assetId, start_ms: startMs, end_ms: endMs, label: label ?? null } }) as Promise<import("../types").AbSegmentDto>,
   abIncrement: (id: number) => call<number>("cmd_ab_increment", { input: { id } }),
   abDelete: (id: number) => call<void>("cmd_ab_delete", { input: { id } }),

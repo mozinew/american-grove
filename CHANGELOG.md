@@ -4,6 +4,16 @@ All notable changes to American Grove are documented here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- Level-level binding to a local folder, independent from the legacy course-root mirror.
+- Arbitrary-depth directory tree mirroring with real folder hierarchy and empty-folder preservation.
+- Recursive file display inside every bound Level, plus opening mapped lessons and renaming files back to both copies.
+- Create and rename nested folders in the software mirror and local folder at the same time.
+- Batch upload into any selected nested folder, with automatic push to the associated local directory.
+- Level-level manual and automatic sync, persistent conflict queue, per-file external/software resolution, and background notifications.
+- Migration `0004_level_folders`, backup/restore support and contract coverage for multi-level folder synchronisation.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

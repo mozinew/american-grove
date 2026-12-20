@@ -13,6 +13,11 @@ use american_grove_core::db::courses::{
     course_tree, create_level, get_lesson_detail, search_course_text, CreateLevelInput,
     CreateSeriesInput,
 };
+use american_grove_core::db::level_folders::{
+    add_files_to_level_folder, bind_level_folder, configure_level_auto_sync, create_level_folder,
+    level_folder_tree, rename_level_folder, resolve_level_conflict, sync_due_level_folders,
+    sync_level_folder,
+};
 use american_grove_core::db::{open_database, open_memory_database};
 use american_grove_core::error::ErrorCode;
 use american_grove_core::ingest::little_fox_importer::{import_source, ImportSourceInput};
@@ -182,7 +187,7 @@ async fn manual_course_uploads_covers_rename_and_backup_round_trip() {
             .await
             .unwrap()
             .tables_restored,
-        16
+        19
     );
     let restored = course_tree(&state).await.unwrap();
     assert_eq!(
@@ -519,4 +524,151 @@ async fn auto_sync_obeys_interval_and_disable_switch() {
         .unwrap()
         .iter()
         .any(|r| r.series_id == sid));
+}
+
+#[tokio::test]
+async fn level_binds_deep_local_tree_and_syncs_nested_folders_files_conflicts_uploads() {
+    let state = state().await;
+    let temp = tempfile::tempdir().unwrap();
+    let library = temp.path().join("library");
+    let sid = create_series_in_library(
+        &state,
+        CreateSeriesInput {
+            title: "Tree Course".into(),
+            description: None,
+            source_type: None,
+        },
+        &library,
+    )
+    .await
+    .unwrap();
+    let lid = create_level(
+        &state,
+        CreateLevelInput {
+            series_id: sid,
+            level_code: "L1".into(),
+            title: "Level 1".into(),
+            sort_order: None,
+        },
+    )
+    .await
+    .unwrap();
+    let external = temp.path().join("Level Folder");
+    write(
+        &external.join("Course A/Audio/intro.txt"),
+        b"First listening note.",
+    );
+    write(
+        &external.join("Course A/Video/clip.txt"),
+        b"Video description.",
+    );
+    write(&external.join("Course B/Text/notes.txt"), b"Base notes.");
+    fs::create_dir_all(external.join("Empty/Nested")).unwrap();
+    let linked = bind_level_folder(&state, lid, external.to_str().unwrap(), &library)
+        .await
+        .unwrap();
+    let managed = Path::new(&linked.managed_root).to_path_buf();
+    let synced = sync_level_folder(&state, lid).await.unwrap();
+    assert_eq!(synced.added, 3);
+    assert!(managed.join("Course A/Audio/intro.txt").is_file());
+    assert!(managed.join("Empty/Nested").is_dir());
+    let tree = level_folder_tree(&state, lid).await.unwrap().unwrap();
+    assert_eq!(tree.directories.len(), 3);
+    let course_a = tree
+        .directories
+        .iter()
+        .find(|d| d.name == "Course A")
+        .unwrap();
+    assert!(course_a
+        .directories
+        .iter()
+        .any(|d| d.name == "Audio" && d.files.iter().any(|f| f.file_name == "intro.txt")));
+    let course_view = course_tree(&state).await.unwrap();
+    let level = &course_view[0].levels[0];
+    assert!(level
+        .folder_tree
+        .as_ref()
+        .unwrap()
+        .directories
+        .iter()
+        .any(|d| d.name == "Course B"));
+    assert!(level.external_root.is_some());
+
+    write(
+        &external.join("Course A/Audio/intro.txt"),
+        b"Updated listening note from disk.",
+    );
+    let pulled = sync_level_folder(&state, lid).await.unwrap();
+    assert_eq!(pulled.updated, 1);
+    assert!(fs::read_to_string(managed.join("Course A/Audio/intro.txt"))
+        .unwrap()
+        .contains("Updated listening note"));
+    assert_eq!(
+        search_course_text(&state, "updated listening", 5)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    write(
+        &external.join("Course B/Text/notes.txt"),
+        b"External notes version.",
+    );
+    write(
+        &managed.join("Course B/Text/notes.txt"),
+        b"Managed notes version.",
+    );
+    let conflict = sync_level_folder(&state, lid).await.unwrap();
+    assert_eq!(conflict.conflicts.len(), 1);
+    let left = resolve_level_conflict(&state, conflict.conflicts[0].id, "external")
+        .await
+        .unwrap();
+    assert!(left.is_empty());
+    assert!(fs::read_to_string(managed.join("Course B/Text/notes.txt"))
+        .unwrap()
+        .contains("External notes version"));
+
+    let created = create_level_folder(&state, lid, "Course A", "Grammar")
+        .await
+        .unwrap();
+    assert_eq!(created, "Course A/Grammar");
+    assert!(managed.join(&created).is_dir() && external.join(&created).is_dir());
+    let renamed = rename_level_folder(&state, lid, &created, "Grammar Notes")
+        .await
+        .unwrap();
+    assert_eq!(renamed, "Course A/Grammar Notes");
+    assert!(managed.join(&renamed).is_dir() && external.join(&renamed).is_dir());
+    let upload = temp.path().join("uploaded-words.txt");
+    write(&upload, b"Words uploaded into a selected folder.");
+    let batch = add_files_to_level_folder(
+        &state,
+        lid,
+        &renamed,
+        &[upload.to_string_lossy().to_string()],
+    )
+    .await
+    .unwrap();
+    assert_eq!(batch.files_added, 1);
+    let pushed = sync_level_folder(&state, lid).await.unwrap();
+    assert!(pushed.pushed >= 1);
+    assert!(external
+        .join("Course A/Grammar Notes/uploaded-words.txt")
+        .is_file());
+
+    configure_level_auto_sync(&state, lid, true, 60)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE level_folder_bindings SET last_sync_at = 0 WHERE level_id = ?1")
+        .bind(lid)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    write(
+        &external.join("Course B/Text/auto.txt"),
+        b"Automatically discovered.",
+    );
+    let due = sync_due_level_folders(&state).await.unwrap();
+    assert!(due.iter().any(|r| r.level_id == lid && r.added >= 1));
+    assert!(managed.join("Course B/Text/auto.txt").is_file());
 }

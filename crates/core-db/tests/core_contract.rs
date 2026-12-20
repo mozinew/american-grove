@@ -822,7 +822,7 @@ async fn backup_export_restore_round_trips_every_table_and_fts() {
     let restored = restore_snapshot(&state, backup_path.to_str().unwrap())
         .await
         .unwrap();
-    assert_eq!(restored.tables_restored, 16);
+    assert_eq!(restored.tables_restored, 19);
     let restored_series: Vec<String> = sqlx::query_scalar("SELECT title FROM series ORDER BY id")
         .fetch_all(&state.pool)
         .await

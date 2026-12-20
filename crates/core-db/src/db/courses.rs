@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 
 use crate::db::forest::{forest_overview, ActiveFocusSessionDto, ForestTreeDto};
+use crate::db::level_folders::{get_level_binding, level_folder_tree, LevelFolderNode};
 use crate::db::sm2::{escape_like, review_stats, ReviewStats};
 use crate::error::{ApiError, ErrorCode};
 use crate::state::AppState;
@@ -43,6 +44,15 @@ pub struct LevelDto {
     pub cover_path: Option<String>,
     pub sort_order: i64,
     pub lessons: Vec<LessonDto>,
+    pub external_root: Option<String>,
+    pub managed_root: Option<String>,
+    pub auto_sync_enabled: bool,
+    pub sync_interval_sec: i64,
+    pub last_sync_at: Option<i64>,
+    pub last_sync_status: Option<String>,
+    pub last_sync_message: Option<String>,
+    pub conflict_count: i64,
+    pub folder_tree: Option<LevelFolderNode>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -224,6 +234,13 @@ pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
         let mut completed_count = 0i64;
         for level_row in level_rows {
             let level_id: i64 = level_row.try_get("id")?;
+            let level_binding = get_level_binding(state, level_id).await?;
+            let folder_tree = level_folder_tree(state, level_id).await?;
+            let level_conflicts: i64 =
+                sqlx::query_scalar("SELECT COUNT(1) FROM level_sync_conflicts WHERE level_id = ?1")
+                    .bind(level_id)
+                    .fetch_one(&state.pool)
+                    .await?;
             let lesson_rows = sqlx::query(
                 r#"
                 SELECT l.id, l.level_id, l.title, l.summary, l.duration_ms, l.sort_order,
@@ -253,6 +270,22 @@ pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
                 description: level_row.try_get("description")?,
                 cover_path: level_row.try_get("cover_path")?,
                 sort_order: level_row.try_get("sort_order")?,
+                external_root: level_binding.as_ref().map(|b| b.external_root.clone()),
+                managed_root: level_binding.as_ref().map(|b| b.managed_root.clone()),
+                auto_sync_enabled: level_binding.as_ref().is_some_and(|b| b.auto_sync_enabled),
+                sync_interval_sec: level_binding
+                    .as_ref()
+                    .map(|b| b.sync_interval_sec)
+                    .unwrap_or(900),
+                last_sync_at: level_binding.as_ref().and_then(|b| b.last_sync_at),
+                last_sync_status: level_binding
+                    .as_ref()
+                    .and_then(|b| b.last_sync_status.clone()),
+                last_sync_message: level_binding
+                    .as_ref()
+                    .and_then(|b| b.last_sync_message.clone()),
+                conflict_count: level_conflicts,
+                folder_tree,
                 lessons,
             });
         }

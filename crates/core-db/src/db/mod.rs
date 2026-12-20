@@ -2,6 +2,7 @@ pub mod backup;
 pub mod course_sync;
 pub mod courses;
 pub mod forest;
+pub mod level_folders;
 pub mod settings;
 pub mod sm2;
 
@@ -16,6 +17,7 @@ use crate::error::ApiError;
 pub const MIGRATION_0001: &str = include_str!("../../../../migrations/0001_init.sql");
 pub const MIGRATION_0002: &str = include_str!("../../../../migrations/0002_fts.sql");
 pub const MIGRATION_0003: &str = include_str!("../../../../migrations/0003_course_sync.sql");
+pub const MIGRATION_0004: &str = include_str!("../../../../migrations/0004_level_folders.sql");
 pub const SEED_DEV: &str = include_str!("../../../../seeds/seed_dev.sql");
 
 fn file_options(path: &Path) -> SqliteConnectOptions {
@@ -65,6 +67,7 @@ pub async fn initialize_pool(pool: &SqlitePool) -> Result<(), ApiError> {
     sqlx::raw_sql(MIGRATION_0001).execute(pool).await?;
     sqlx::raw_sql(MIGRATION_0002).execute(pool).await?;
     sqlx::raw_sql(MIGRATION_0003).execute(pool).await?;
+    sqlx::raw_sql(MIGRATION_0004).execute(pool).await?;
     Ok(())
 }
 

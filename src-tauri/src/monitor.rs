@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use american_grove_core::db::course_sync::sync_due_courses;
+use american_grove_core::db::level_folders::sync_due_level_folders;
 use american_grove_core::db::sm2::{due_card_ids, due_count};
 use american_grove_core::{ApiError, AppState};
 use tauri::menu::{Menu, MenuItem};
@@ -168,6 +169,22 @@ pub fn spawn_course_sync_monitor(app: AppHandle, state: AppState) {
                 }
                 Err(error) => {
                     eprintln!("[american-grove] course sync scan failed: {error}");
+                }
+            }
+            if let Ok(level_results) = sync_due_level_folders(&state).await {
+                for result in level_results {
+                    let _ = app.emit("level-sync-updated", &result);
+                    if !result.conflicts.is_empty() {
+                        let _ = app
+                            .notification()
+                            .builder()
+                            .title("American Grove · 分级目录需要选择")
+                            .body(format!(
+                                "分级同步发现 {} 个冲突，请打开分级目录选择以本地文件夹或软件内容为准。",
+                                result.conflicts.len()
+                            ))
+                            .show();
+                    }
                 }
             }
             tokio::time::sleep(Duration::from_secs(30)).await;
