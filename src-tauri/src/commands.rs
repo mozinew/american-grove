@@ -1,7 +1,14 @@
 use american_grove_core::ai::llm_client::{expand_and_upsert, ExpandCardInput};
 use american_grove_core::db::backup::{export_snapshot, restore_snapshot, BackupInfo, RestoreInfo};
+use american_grove_core::db::course_sync::{
+    add_files_to_level, configure_auto_sync, create_series_in_library, link_course_folder,
+    list_sync_conflicts, rename_course_asset, resolve_sync_conflict, set_level_cover,
+    set_series_cover, sync_course, update_level_details, AddFilesToLevelInput, BatchUploadOutput,
+    ConfigureAutoSyncInput, CourseSyncSettings, RenameAssetOutput, ResolveConflictInput,
+    SyncConflictDto, SyncResult, UpdateLevelDetailsInput,
+};
 use american_grove_core::db::courses::{
-    course_tree, create_ab_segment, create_lesson, create_level, create_series, dashboard_overview,
+    course_tree, create_ab_segment, create_lesson, create_level, dashboard_overview,
     delete_ab_segment, delete_lesson, delete_level, delete_series, get_lesson_detail,
     increment_ab_repeat, search_course_text, set_lesson_completed, update_lesson, update_level,
     update_series, AbSegmentDto, CreateAbSegmentInput, CreateLessonInput, CreateLevelInput,
@@ -61,6 +68,24 @@ pub struct CardListInput {
 #[derive(Debug, Clone, Deserialize)]
 pub struct BackupPathInput {
     pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LinkFolderInput {
+    pub series_id: i64,
+    pub source_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RenameAssetInput {
+    pub asset_id: i64,
+    pub new_name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CoverInput {
+    pub id: i64,
+    pub source_path: Option<String>,
 }
 
 fn internal(error: impl std::fmt::Display) -> ApiError {
@@ -149,10 +174,12 @@ pub async fn cmd_set_lesson_completed(
 
 #[tauri::command]
 pub async fn cmd_create_series(
+    app: AppHandle,
     state: tauri::State<'_, AppState>,
     input: CreateSeriesInput,
 ) -> Result<i64, ApiError> {
-    create_series(&state, input).await
+    let library_root = app.path().app_data_dir().map_err(internal)?.join("library");
+    create_series_in_library(&state, input, &library_root).await
 }
 
 #[tauri::command]
@@ -217,6 +244,96 @@ pub async fn cmd_delete_lesson(
     input: IdInput,
 ) -> Result<(), ApiError> {
     delete_lesson(&state, input.id).await
+}
+
+#[tauri::command]
+pub async fn cmd_update_level_details(
+    state: tauri::State<'_, AppState>,
+    input: UpdateLevelDetailsInput,
+) -> Result<(), ApiError> {
+    update_level_details(&state, input).await
+}
+
+#[tauri::command]
+pub async fn cmd_set_series_cover(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    input: CoverInput,
+) -> Result<Option<String>, ApiError> {
+    let app_data = app.path().app_data_dir().map_err(internal)?;
+    set_series_cover(&state, input.id, input.source_path.as_deref(), &app_data).await
+}
+
+#[tauri::command]
+pub async fn cmd_set_level_cover(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    input: CoverInput,
+) -> Result<Option<String>, ApiError> {
+    let app_data = app.path().app_data_dir().map_err(internal)?;
+    set_level_cover(&state, input.id, input.source_path.as_deref(), &app_data).await
+}
+
+#[tauri::command]
+pub async fn cmd_link_course_folder(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    input: LinkFolderInput,
+) -> Result<CourseSyncSettings, ApiError> {
+    let library_root = app.path().app_data_dir().map_err(internal)?.join("library");
+    link_course_folder(&state, input.series_id, &input.source_path, &library_root).await
+}
+
+#[tauri::command]
+pub async fn cmd_configure_auto_sync(
+    state: tauri::State<'_, AppState>,
+    input: ConfigureAutoSyncInput,
+) -> Result<CourseSyncSettings, ApiError> {
+    configure_auto_sync(&state, input).await
+}
+
+#[tauri::command]
+pub async fn cmd_sync_course(
+    state: tauri::State<'_, AppState>,
+    input: IdInput,
+) -> Result<SyncResult, ApiError> {
+    sync_course(&state, input.id).await
+}
+
+#[tauri::command]
+pub async fn cmd_sync_conflicts(
+    state: tauri::State<'_, AppState>,
+    input: IdInput,
+) -> Result<Vec<SyncConflictDto>, ApiError> {
+    list_sync_conflicts(&state, input.id).await
+}
+
+#[tauri::command]
+pub async fn cmd_resolve_sync_conflict(
+    state: tauri::State<'_, AppState>,
+    input: ResolveConflictInput,
+) -> Result<Vec<SyncConflictDto>, ApiError> {
+    resolve_sync_conflict(&state, input).await
+}
+
+#[tauri::command]
+pub async fn cmd_add_files_to_level(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    input: AddFilesToLevelInput,
+) -> Result<BatchUploadOutput, ApiError> {
+    let library_root = app.path().app_data_dir().map_err(internal)?.join("library");
+    add_files_to_level(&state, input, &library_root).await
+}
+
+#[tauri::command]
+pub async fn cmd_rename_course_asset(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    input: RenameAssetInput,
+) -> Result<RenameAssetOutput, ApiError> {
+    let library_root = app.path().app_data_dir().map_err(internal)?.join("library");
+    rename_course_asset(&state, input.asset_id, &input.new_name, &library_root).await
 }
 
 #[tauri::command]

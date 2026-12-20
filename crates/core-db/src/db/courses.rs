@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::Path;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,16 @@ use crate::error::{ApiError, ErrorCode};
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AssetFileDto {
+    pub id: i64,
+    pub file_name: String,
+    pub asset_type: String,
+    pub relative_path: Option<String>,
+    pub size_bytes: i64,
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LessonDto {
     pub id: i64,
     pub level_id: i64,
@@ -19,6 +30,7 @@ pub struct LessonDto {
     pub sort_order: i64,
     pub is_completed: bool,
     pub asset_count: i64,
+    pub files: Vec<AssetFileDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +39,8 @@ pub struct LevelDto {
     pub series_id: i64,
     pub level_code: String,
     pub title: String,
+    pub description: Option<String>,
+    pub cover_path: Option<String>,
     pub sort_order: i64,
     pub lessons: Vec<LessonDto>,
 }
@@ -43,6 +57,14 @@ pub struct SeriesDto {
     pub levels: Vec<LevelDto>,
     pub lesson_count: i64,
     pub completed_count: i64,
+    pub sync_root: Option<String>,
+    pub managed_root: Option<String>,
+    pub auto_sync_enabled: bool,
+    pub sync_interval_sec: i64,
+    pub last_sync_at: Option<i64>,
+    pub last_sync_status: Option<String>,
+    pub last_sync_message: Option<String>,
+    pub conflict_count: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,6 +76,10 @@ pub struct AssetDto {
     pub extracted_text: Option<String>,
     pub duration_ms: Option<i64>,
     pub created_at: i64,
+    pub file_name: String,
+    pub relative_path: Option<String>,
+    pub size_bytes: i64,
+    pub origin: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,12 +147,61 @@ fn lesson_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<LessonDto, ApiError>
         sort_order: row.try_get("sort_order")?,
         is_completed: row.try_get::<i64, _>("is_completed")? != 0,
         asset_count: row.try_get("asset_count")?,
+        files: Vec::new(),
     })
+}
+
+async fn files_for_lesson(state: &AppState, lesson_id: i64) -> Result<Vec<AssetFileDto>, ApiError> {
+    let rows = sqlx::query(
+        r#"
+        SELECT la.id, la.asset_type, la.file_path,
+               cam.file_name, cam.relative_path, COALESCE(cam.size_bytes, 0) AS size_bytes,
+               COALESCE(cam.origin, 'file') AS origin
+          FROM lesson_assets la
+          LEFT JOIN course_asset_meta cam ON cam.asset_id = la.id
+         WHERE la.lesson_id = ?1
+         ORDER BY CASE la.asset_type WHEN 'video' THEN 0 WHEN 'audio' THEN 1 WHEN 'subtitle' THEN 2 WHEN 'pdf' THEN 3 WHEN 'docx' THEN 4 ELSE 5 END, la.id
+        "#,
+    )
+    .bind(lesson_id)
+    .fetch_all(&state.pool)
+    .await?;
+    rows.iter()
+        .map(|row| {
+            let path: String = row.try_get("file_path")?;
+            let stored_name: Option<String> = row.try_get("file_name")?;
+            let file_name = stored_name
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| {
+                    Path::new(&path)
+                        .file_name()
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("file")
+                        .to_string()
+                });
+            Ok(AssetFileDto {
+                id: row.try_get("id")?,
+                file_name,
+                asset_type: row.try_get("asset_type")?,
+                relative_path: row.try_get("relative_path")?,
+                size_bytes: row.try_get("size_bytes")?,
+                origin: row.try_get("origin")?,
+            })
+        })
+        .collect()
 }
 
 pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
     let series_rows = sqlx::query(
-        "SELECT id, title, source_type, description, cover_path, created_at, updated_at FROM series ORDER BY id ASC",
+        r#"
+        SELECT s.id, s.title, s.source_type, s.description, s.cover_path, s.created_at, s.updated_at,
+               css.sync_root, css.managed_root, COALESCE(css.auto_sync_enabled, 0) AS auto_sync_enabled,
+               COALESCE(css.sync_interval_sec, 900) AS sync_interval_sec, css.last_sync_at,
+               css.last_sync_status, css.last_sync_message,
+               (SELECT COUNT(1) FROM sync_conflicts sc WHERE sc.series_id = s.id) AS conflict_count
+          FROM series s LEFT JOIN course_sync_settings css ON css.series_id = s.id
+         ORDER BY s.id ASC
+        "#,
     )
     .fetch_all(&state.pool)
     .await?;
@@ -134,7 +209,12 @@ pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
     for series_row in series_rows {
         let series_id: i64 = series_row.try_get("id")?;
         let level_rows = sqlx::query(
-            "SELECT id, series_id, level_code, title, sort_order FROM levels WHERE series_id = ?1 ORDER BY sort_order ASC, id ASC",
+            r#"
+            SELECT lv.id, lv.series_id, lv.level_code, lv.title, lv.sort_order,
+                   lp.description, lp.cover_path
+              FROM levels lv LEFT JOIN level_profiles lp ON lp.level_id = lv.id
+             WHERE lv.series_id = ?1 ORDER BY lv.sort_order ASC, lv.id ASC
+            "#,
         )
         .bind(series_id)
         .fetch_all(&state.pool)
@@ -155,10 +235,14 @@ pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
             .bind(level_id)
             .fetch_all(&state.pool)
             .await?;
-            let lessons = lesson_rows
+            let mut lessons = lesson_rows
                 .iter()
                 .map(lesson_from_row)
                 .collect::<Result<Vec<_>, _>>()?;
+            for lesson in &mut lessons {
+                lesson.files = files_for_lesson(state, lesson.id).await?;
+                lesson.asset_count = lesson.files.len() as i64;
+            }
             lesson_count += lessons.len() as i64;
             completed_count += lessons.iter().filter(|lesson| lesson.is_completed).count() as i64;
             levels.push(LevelDto {
@@ -166,6 +250,8 @@ pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
                 series_id,
                 level_code: level_row.try_get("level_code")?,
                 title: level_row.try_get("title")?,
+                description: level_row.try_get("description")?,
+                cover_path: level_row.try_get("cover_path")?,
                 sort_order: level_row.try_get("sort_order")?,
                 lessons,
             });
@@ -181,6 +267,14 @@ pub async fn course_tree(state: &AppState) -> Result<Vec<SeriesDto>, ApiError> {
             levels,
             lesson_count,
             completed_count,
+            sync_root: series_row.try_get("sync_root")?,
+            managed_root: series_row.try_get("managed_root")?,
+            auto_sync_enabled: series_row.try_get::<i64, _>("auto_sync_enabled")? != 0,
+            sync_interval_sec: series_row.try_get("sync_interval_sec")?,
+            last_sync_at: series_row.try_get("last_sync_at")?,
+            last_sync_status: series_row.try_get("last_sync_status")?,
+            last_sync_message: series_row.try_get("last_sync_message")?,
+            conflict_count: series_row.try_get("conflict_count")?,
         });
     }
     Ok(result)
@@ -206,12 +300,21 @@ pub async fn get_lesson_detail(
     .fetch_optional(&state.pool)
     .await?
     .ok_or_else(|| ApiError::invalid_input(format!("lesson not found: {lesson_id}")))?;
-    let lesson = lesson_from_row(&row)?;
+    let mut lesson = lesson_from_row(&row)?;
+    lesson.files = files_for_lesson(state, lesson.id).await?;
+    lesson.asset_count = lesson.files.len() as i64;
     let level_title: String = row.try_get("level_title")?;
     let series_title: String = row.try_get("series_title")?;
     let series_id: i64 = row.try_get("series_id")?;
     let asset_rows = sqlx::query(
-        "SELECT id, lesson_id, asset_type, file_path, extracted_text, duration_ms, created_at FROM lesson_assets WHERE lesson_id = ?1 ORDER BY CASE asset_type WHEN 'video' THEN 0 WHEN 'audio' THEN 1 WHEN 'subtitle' THEN 2 WHEN 'pdf' THEN 3 WHEN 'docx' THEN 4 ELSE 5 END, id ASC",
+        r#"
+        SELECT la.id, la.lesson_id, la.asset_type, la.file_path, la.extracted_text, la.duration_ms, la.created_at,
+               cam.file_name, cam.relative_path, COALESCE(cam.size_bytes, 0) AS size_bytes,
+               COALESCE(cam.origin, 'file') AS origin
+          FROM lesson_assets la LEFT JOIN course_asset_meta cam ON cam.asset_id = la.id
+         WHERE la.lesson_id = ?1
+         ORDER BY CASE la.asset_type WHEN 'video' THEN 0 WHEN 'audio' THEN 1 WHEN 'subtitle' THEN 2 WHEN 'pdf' THEN 3 WHEN 'docx' THEN 4 ELSE 5 END, la.id ASC
+        "#,
     )
     .bind(lesson_id)
     .fetch_all(&state.pool)
@@ -219,14 +322,29 @@ pub async fn get_lesson_detail(
     let assets: Vec<AssetDto> = asset_rows
         .iter()
         .map(|asset| {
+            let file_path: String = asset.try_get("file_path")?;
+            let stored_name: Option<String> = asset.try_get("file_name")?;
+            let file_name = stored_name
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| {
+                    Path::new(&file_path)
+                        .file_name()
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("file")
+                        .to_string()
+                });
             Ok(AssetDto {
                 id: asset.try_get("id")?,
                 lesson_id: asset.try_get("lesson_id")?,
                 asset_type: asset.try_get("asset_type")?,
-                file_path: asset.try_get("file_path")?,
+                file_path,
                 extracted_text: asset.try_get("extracted_text")?,
                 duration_ms: asset.try_get("duration_ms")?,
                 created_at: asset.try_get("created_at")?,
+                file_name,
+                relative_path: asset.try_get("relative_path")?,
+                size_bytes: asset.try_get("size_bytes")?,
+                origin: asset.try_get("origin")?,
             })
         })
         .collect::<Result<Vec<_>, ApiError>>()?;

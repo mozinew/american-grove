@@ -189,9 +189,29 @@ pub async fn restore_snapshot(state: &AppState, source: &str) -> Result<RestoreI
             .await;
         return Err(error.into());
     }
+    let backup_tables: std::collections::HashSet<String> =
+        sqlx::query_scalar("SELECT name FROM restore_db.sqlite_master WHERE type = 'table'")
+            .fetch_all(&mut *connection)
+            .await?
+            .into_iter()
+            .collect();
+    let optional_tables = [
+        "course_sync_settings",
+        "level_profiles",
+        "course_asset_meta",
+        "sync_conflicts",
+    ];
+    let restored_optional = optional_tables
+        .iter()
+        .filter(|table| backup_tables.contains(**table))
+        .count();
     let restore_result: Result<(), ApiError> = async {
         let mut tx = connection.begin().await?;
         for table in [
+            "sync_conflicts",
+            "course_asset_meta",
+            "course_sync_settings",
+            "level_profiles",
             "review_logs",
             "focus_sessions",
             "ab_segments",
@@ -225,6 +245,30 @@ pub async fn restore_snapshot(state: &AppState, source: &str) -> Result<RestoreI
         ] {
             sqlx::query(statement).execute(&mut *tx).await?;
         }
+        if backup_tables.contains("course_sync_settings") {
+            sqlx::query("INSERT INTO main.course_sync_settings (series_id, sync_root, managed_root, auto_sync_enabled, sync_interval_sec, last_sync_at, last_sync_status, last_sync_message, updated_at) SELECT series_id, sync_root, managed_root, auto_sync_enabled, sync_interval_sec, last_sync_at, last_sync_status, last_sync_message, updated_at FROM restore_db.course_sync_settings")
+                .execute(&mut *tx)
+                .await?;
+        }
+        if backup_tables.contains("level_profiles") {
+            sqlx::query("INSERT INTO main.level_profiles (level_id, description, cover_path, updated_at) SELECT level_id, description, cover_path, updated_at FROM restore_db.level_profiles")
+                .execute(&mut *tx)
+                .await?;
+        }
+        if backup_tables.contains("course_asset_meta") {
+            sqlx::query("INSERT INTO main.course_asset_meta (asset_id, series_id, relative_path, file_name, checksum, size_bytes, mtime, origin, last_synced_at) SELECT asset_id, series_id, relative_path, file_name, checksum, size_bytes, mtime, origin, last_synced_at FROM restore_db.course_asset_meta")
+                .execute(&mut *tx)
+                .await?;
+        }
+        if backup_tables.contains("sync_conflicts") {
+            sqlx::query("INSERT INTO main.sync_conflicts (id, series_id, relative_path, kind, external_exists, managed_exists, external_checksum, managed_checksum, external_size, managed_size, external_mtime, managed_mtime, created_at) SELECT id, series_id, relative_path, kind, external_exists, managed_exists, external_checksum, managed_checksum, external_size, managed_size, external_mtime, managed_mtime, created_at FROM restore_db.sync_conflicts")
+                .execute(&mut *tx)
+                .await?;
+        }
+        sqlx::query("INSERT OR IGNORE INTO main.schema_migrations (version, applied_at) VALUES ('0003_course_sync', ?1)")
+            .bind(Utc::now().timestamp())
+            .execute(&mut *tx)
+            .await?;
         let violations = sqlx::query("PRAGMA foreign_key_check")
             .fetch_all(&mut *tx)
             .await?;
@@ -254,7 +298,7 @@ pub async fn restore_snapshot(state: &AppState, source: &str) -> Result<RestoreI
     fk_result?;
     Ok(RestoreInfo {
         path: path.to_string_lossy().to_string(),
-        tables_restored: REQUIRED_TABLES.len(),
+        tables_restored: REQUIRED_TABLES.len() + restored_optional,
         restored_at: Utc::now().timestamp(),
     })
 }

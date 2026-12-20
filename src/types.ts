@@ -19,10 +19,11 @@ export interface AiPayload {
 }
 
 export interface ReviewStats { due_count: number; total_cards: number; reviewed_today: number; mastered_cards: number; total_reviews: number }
-export interface LessonDto { id: number; level_id: number; title: string; summary: string | null; duration_ms: number; sort_order: number; is_completed: boolean; asset_count: number }
-export interface LevelDto { id: number; series_id: number; level_code: string; title: string; sort_order: number; lessons: LessonDto[] }
-export interface SeriesDto { id: number; title: string; source_type: string; description: string | null; cover_path: string | null; created_at: number; updated_at: number; levels: LevelDto[]; lesson_count: number; completed_count: number }
-export interface AssetDto { id: number; lesson_id: number; asset_type: "video" | "audio" | "subtitle" | "docx" | "pdf" | "text"; file_path: string; extracted_text: string | null; duration_ms: number | null; created_at: number }
+export interface AssetFileDto { id: number; file_name: string; asset_type: string; relative_path: string | null; size_bytes: number; origin: string }
+export interface LessonDto { id: number; level_id: number; title: string; summary: string | null; duration_ms: number; sort_order: number; is_completed: boolean; asset_count: number; files: AssetFileDto[] }
+export interface LevelDto { id: number; series_id: number; level_code: string; title: string; description: string | null; cover_path: string | null; sort_order: number; lessons: LessonDto[] }
+export interface SeriesDto { id: number; title: string; source_type: string; description: string | null; cover_path: string | null; created_at: number; updated_at: number; levels: LevelDto[]; lesson_count: number; completed_count: number; sync_root: string | null; managed_root: string | null; auto_sync_enabled: boolean; sync_interval_sec: number; last_sync_at: number | null; last_sync_status: string | null; last_sync_message: string | null; conflict_count: number }
+export interface AssetDto { id: number; lesson_id: number; asset_type: "video" | "audio" | "subtitle" | "docx" | "pdf" | "text"; file_path: string; extracted_text: string | null; duration_ms: number | null; created_at: number; file_name: string; relative_path: string | null; size_bytes: number; origin: string }
 export interface AbSegmentDto { id: number; asset_id: number; label: string | null; start_ms: number; end_ms: number; repeat_count: number; created_at: number }
 export interface LessonDetailDto { lesson: LessonDto; level_id: number; level_title: string; series_id: number; series_title: string; assets: AssetDto[]; segments: AbSegmentDto[] }
 export interface SearchHitDto { asset_id: number; lesson_id: number; lesson_title: string; level_title: string; series_title: string; asset_type: string; extracted_text: string; snippet: string }
@@ -51,5 +52,10 @@ export interface ImportBatchOutput { import_root: string; series: { series_id: n
 export interface ExpandCardOutput { card_id: number; created: boolean; merged_contexts: number; payload: AiPayload }
 export interface BackupInfo { path: string; size_bytes: number; exported_at: number }
 export interface RestoreInfo { path: string; tables_restored: number; restored_at: number }
+export interface SyncConflictDto { id: number; series_id: number; relative_path: string; kind: string; external_exists: boolean; managed_exists: boolean; external_checksum: string | null; managed_checksum: string | null; external_size: number; managed_size: number; external_mtime: number | null; managed_mtime: number | null; created_at: number }
+export interface SyncResult { series_id: number; status: string; added: number; updated: number; deleted: number; renamed: number; pushed: number; pulled: number; conflicts: SyncConflictDto[]; synced_at: number; message: string }
+export interface CourseSyncSettings { series_id: number; sync_root: string | null; managed_root: string | null; auto_sync_enabled: boolean; sync_interval_sec: number; last_sync_at: number | null; last_sync_status: string | null; last_sync_message: string | null }
+export interface BatchUploadOutput { series_id: number; lesson_ids: number[]; lessons_created: number[]; files_added: number; sync_recommended: boolean }
+export interface RenameAssetOutput { asset_id: number; series_id: number; file_name: string; relative_path: string; written_to_source: boolean }
 
 export interface ApiErrorShape { code: string; message: string; retryable?: boolean; details?: unknown }

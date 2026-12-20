@@ -54,6 +54,22 @@ pub async fn install_demo_assets(state: &AppState, app_data: &Path) -> Result<()
     ];
     for (id, asset_type, path, extracted, duration) in demo_assets {
         let path_text = path.to_string_lossy().to_string();
+        let current: Option<(String, String)> =
+            sqlx::query_as("SELECT file_path, asset_type FROM lesson_assets WHERE id = ?1")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?;
+        let should_seed = current
+            .as_ref()
+            .map(|(current_path, current_type)| {
+                current_path.starts_with("/samples/")
+                    || !std::path::Path::new(current_path).is_file()
+                    || (id == 1 && current_type == "video")
+            })
+            .unwrap_or(false);
+        if !should_seed {
+            continue;
+        }
         sqlx::query(
             "UPDATE lesson_assets SET asset_type = ?1, file_path = ?2, extracted_text = COALESCE(?3, extracted_text), duration_ms = COALESCE(?4, duration_ms) WHERE id = ?5",
         )
@@ -66,11 +82,12 @@ pub async fn install_demo_assets(state: &AppState, app_data: &Path) -> Result<()
         .await?;
     }
     let docx_path = ep03_docx.to_string_lossy().to_string();
-    let existing_docx: i64 = sqlx::query_scalar("SELECT COUNT(1) FROM lesson_assets WHERE lesson_id = 3 AND asset_type = 'docx' AND file_path = ?1")
-        .bind(&docx_path)
-        .fetch_one(&state.pool)
-        .await?;
-    if existing_docx == 0 {
+    let existing_docx: Option<(i64, String)> = sqlx::query_as(
+        "SELECT id, file_path FROM lesson_assets WHERE lesson_id = 3 AND asset_type = 'docx' ORDER BY id LIMIT 1",
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    if existing_docx.is_none() {
         sqlx::query(
             "INSERT INTO lesson_assets (lesson_id, asset_type, file_path, extracted_text, duration_ms, created_at) VALUES (3, 'docx', ?1, ?2, NULL, strftime('%s','now'))",
         )
@@ -78,12 +95,23 @@ pub async fn install_demo_assets(state: &AppState, app_data: &Path) -> Result<()
         .bind(&docx_text)
         .execute(&state.pool)
         .await?;
-    } else {
-        sqlx::query("UPDATE lesson_assets SET extracted_text = ?1 WHERE lesson_id = 3 AND asset_type = 'docx' AND file_path = ?2")
-            .bind(&docx_text)
+    } else if let Some((id, current_path)) = existing_docx {
+        if current_path.starts_with("/samples/") || !std::path::Path::new(&current_path).is_file() {
+            sqlx::query(
+                "UPDATE lesson_assets SET file_path = ?1, extracted_text = ?2 WHERE id = ?3",
+            )
             .bind(&docx_path)
+            .bind(&docx_text)
+            .bind(id)
             .execute(&state.pool)
             .await?;
+        } else {
+            sqlx::query("UPDATE lesson_assets SET extracted_text = ?1 WHERE id = ?2")
+                .bind(&docx_text)
+                .bind(id)
+                .execute(&state.pool)
+                .await?;
+        }
     }
     Ok(())
 }

@@ -25,23 +25,24 @@ export const mockCards: FlashcardDto[] = [
 
 export const mockSeries: SeriesDto[] = [{
   id: 1, title: "Little Fox Daily US (Offline Sample)", source_type: "little_fox", description: "本地联调样本：分级故事与日常美语听力", cover_path: null, created_at: now - 864000, updated_at: now - 3600, lesson_count: 3, completed_count: 1,
+  sync_root: "/home/builder/Documents/Little Fox Daily US", managed_root: "/home/builder/Library/Application Support/com.americangrove.grove/library/courses/series-1", auto_sync_enabled: true, sync_interval_sec: 900, last_sync_at: now - 120, last_sync_status: "success", last_sync_message: "同步完成：新增 0，更新 0，删除 0，重命名 0", conflict_count: 0,
   levels: [
-    { id: 1, series_id: 1, level_code: "L1", title: "Level 1 - Everyday Greetings", sort_order: 1, lessons: [
-      { id: 1, level_id: 1, title: "Ep.01 Morning Huddle", summary: "日常打招呼与连读", duration_ms: 8838, sort_order: 1, is_completed: true, asset_count: 2 },
-      { id: 2, level_id: 1, title: "Ep.02 Running Late", summary: "迟到致歉与口语缓冲", duration_ms: 0, sort_order: 2, is_completed: false, asset_count: 0 },
+    { id: 1, series_id: 1, level_code: "L1", title: "Level 1 - Everyday Greetings", description: "每天开口的第一步：问候、回应与自然连读。", cover_path: null, sort_order: 1, lessons: [
+      { id: 1, level_id: 1, title: "Ep.01 Morning Huddle", summary: "日常打招呼与连读", duration_ms: 8838, sort_order: 1, is_completed: true, asset_count: 2, files: [{ id: 1, file_name: "ep01.wav", asset_type: "audio", relative_path: "L1/Ep.01 Morning Huddle/ep01.wav", size_bytes: 385000, origin: "import" }, { id: 2, file_name: "ep01.srt", asset_type: "subtitle", relative_path: "L1/Ep.01 Morning Huddle/ep01.srt", size_bytes: 245, origin: "import" }] },
+      { id: 2, level_id: 1, title: "Ep.02 Running Late", summary: "迟到致歉与口语缓冲", duration_ms: 0, sort_order: 2, is_completed: false, asset_count: 0, files: [] },
     ] },
-    { id: 2, series_id: 1, level_code: "L2", title: "Level 2 - Coffee Shop & Work", sort_order: 2, lessons: [
-      { id: 3, level_id: 2, title: "Ep.03 Cutting Some Slack", summary: "职场与生活宽容表达", duration_ms: 5785, sort_order: 1, is_completed: false, asset_count: 3 },
+    { id: 2, series_id: 1, level_code: "L2", title: "Level 2 - Coffee Shop & Work", description: "咖啡店与职场里的高频习语。", cover_path: null, sort_order: 2, lessons: [
+      { id: 3, level_id: 2, title: "Ep.03 Cutting Some Slack", summary: "职场与生活宽容表达", duration_ms: 5785, sort_order: 1, is_completed: false, asset_count: 3, files: [{ id: 3, file_name: "ep03.wav", asset_type: "audio", relative_path: "L2/Ep.03 Cutting Some Slack/ep03.wav", size_bytes: 253000, origin: "import" }, { id: 4, file_name: "ep03_notes.docx", asset_type: "docx", relative_path: "L2/Ep.03 Cutting Some Slack/ep03_notes.docx", size_bytes: 3600, origin: "import" }, { id: 5, file_name: "ep03.srt", asset_type: "subtitle", relative_path: "L2/Ep.03 Cutting Some Slack/ep03.srt", size_bytes: 226, origin: "import" }] },
     ] },
   ],
 }];
 
 export const mockAssets: AssetDto[] = [
-  { id: 1, lesson_id: 1, asset_type: "audio", file_path: sample + "/ep01.wav", extracted_text: null, duration_ms: 8838, created_at: now },
-  { id: 2, lesson_id: 1, asset_type: "subtitle", file_path: sample + "/ep01.srt", extracted_text: "Hey, no worries. Take your time. We are just having a quick morning huddle before the day starts. Grab a coffee, and let us talk through the plan.", duration_ms: 8838, created_at: now },
-  { id: 3, lesson_id: 3, asset_type: "audio", file_path: sample + "/ep03.wav", extracted_text: null, duration_ms: 5785, created_at: now },
-  { id: 4, lesson_id: 3, asset_type: "docx", file_path: sample + "/ep03_notes.docx", extracted_text: "Cut someone some slack\n\nTo cut someone some slack means to not judge someone too harshly, especially when they have had a difficult week.\n\nExample: He had a rough week, so cut him some slack.\n\nRelated expression: jump the gun - to act too soon before you know all the facts.", duration_ms: null, created_at: now },
-  { id: 5, lesson_id: 3, asset_type: "subtitle", file_path: sample + "/ep03.srt", extracted_text: "Hey, he had a rough week. So cut him some slack. Do not jump the gun or judge him too harshly.", duration_ms: 5785, created_at: now },
+  { id: 1, lesson_id: 1, asset_type: "audio", file_path: sample + "/ep01.wav", extracted_text: null, duration_ms: 8838, created_at: now, file_name: "ep01.wav", relative_path: "L1/Ep.01 Morning Huddle/ep01.wav", size_bytes: 385000, origin: "import" },
+  { id: 2, lesson_id: 1, asset_type: "subtitle", file_path: sample + "/ep01.srt", extracted_text: "Hey, no worries. Take your time. We are just having a quick morning huddle before the day starts. Grab a coffee, and let us talk through the plan.", duration_ms: 8838, created_at: now, file_name: "ep01.srt", relative_path: "L1/Ep.01 Morning Huddle/ep01.srt", size_bytes: 245, origin: "import" },
+  { id: 3, lesson_id: 3, asset_type: "audio", file_path: sample + "/ep03.wav", extracted_text: null, duration_ms: 5785, created_at: now, file_name: "ep03.wav", relative_path: "L2/Ep.03 Cutting Some Slack/ep03.wav", size_bytes: 253000, origin: "import" },
+  { id: 4, lesson_id: 3, asset_type: "docx", file_path: sample + "/ep03_notes.docx", extracted_text: "Cut someone some slack\n\nTo cut someone some slack means to not judge someone too harshly, especially when they have had a difficult week.\n\nExample: He had a rough week, so cut him some slack.\n\nRelated expression: jump the gun - to act too soon before you know all the facts.", duration_ms: null, created_at: now, file_name: "ep03_notes.docx", relative_path: "L2/Ep.03 Cutting Some Slack/ep03_notes.docx", size_bytes: 3600, origin: "import" },
+  { id: 5, lesson_id: 3, asset_type: "subtitle", file_path: sample + "/ep03.srt", extracted_text: "Hey, he had a rough week. So cut him some slack. Do not jump the gun or judge him too harshly.", duration_ms: 5785, created_at: now, file_name: "ep03.srt", relative_path: "L2/Ep.03 Cutting Some Slack/ep03.srt", size_bytes: 226, origin: "import" },
 ];
 
 const state: { cards: FlashcardDto[]; reviewedToday: number; forest: ForestOverview; settings: SettingsOverview } = {
@@ -110,6 +111,18 @@ export async function mockCall<T>(command: string, args?: Record<string, unknown
     case "cmd_ab_increment": return 1 as T;
     case "cmd_ab_delete": return undefined as T;
     case "cmd_set_lesson_completed": { const info = mockSeries[0].levels.flatMap((level) => level.lessons).find((lesson) => lesson.id === input.lesson_id); if (info) info.is_completed = Boolean(input.completed); return info as T; }
+    case "cmd_create_series": { const id = Date.now(); mockSeries.push({ id, title: String(input.title), source_type: "custom", description: (input.description as string | null) ?? null, cover_path: null, created_at: now, updated_at: now, levels: [], lesson_count: 0, completed_count: 0, sync_root: null, managed_root: "/home/builder/Library/courses/series-" + id, auto_sync_enabled: false, sync_interval_sec: 900, last_sync_at: null, last_sync_status: "idle", last_sync_message: "已创建应用受管目录", conflict_count: 0 }); return id as T; }
+    case "cmd_update_series": { const item = mockSeries.find((s) => s.id === input.id); if (item) { item.title = String(input.title); item.description = (input.description as string | null) ?? null; } return undefined as T; }
+    case "cmd_create_level": { const item = mockSeries.find((s) => s.id === input.series_id)!; const id = Date.now(); item.levels.push({ id, series_id: item.id, level_code: String(input.level_code), title: String(input.title), description: null, cover_path: null, sort_order: item.levels.length + 1, lessons: [] }); return id as T; }
+    case "cmd_update_level_details": { const level = mockSeries.flatMap((s) => s.levels).find((l) => l.id === input.id); if (level) { level.title = String(input.title); level.description = (input.description as string | null) ?? null; } return undefined as T; }
+    case "cmd_set_series_cover": case "cmd_set_level_cover": return null as T;
+    case "cmd_link_course_folder": { const item = mockSeries.find((s) => s.id === input.series_id)!; item.sync_root = String(input.source_path); return { series_id: item.id, sync_root: item.sync_root, managed_root: item.managed_root, auto_sync_enabled: false, sync_interval_sec: 900, last_sync_at: null, last_sync_status: "idle", last_sync_message: "已绑定" } as T; }
+    case "cmd_configure_auto_sync": { const item = mockSeries.find((s) => s.id === input.series_id)!; item.auto_sync_enabled = Boolean(input.auto_sync_enabled); item.sync_interval_sec = Number(input.sync_interval_sec); return { series_id: item.id, sync_root: item.sync_root, managed_root: item.managed_root, auto_sync_enabled: item.auto_sync_enabled, sync_interval_sec: item.sync_interval_sec, last_sync_at: item.last_sync_at, last_sync_status: item.last_sync_status, last_sync_message: item.last_sync_message } as T; }
+    case "cmd_sync_course": { const item = mockSeries.find((s) => s.id === input.id)!; item.last_sync_at = now; item.last_sync_message = "同步完成：新增 0，更新 0，删除 0，重命名 0"; return { series_id: item.id, status: "success", added: 0, updated: 0, deleted: 0, renamed: 0, pushed: 0, pulled: 0, conflicts: [], synced_at: now, message: item.last_sync_message } as T; }
+    case "cmd_sync_conflicts": return [] as T;
+    case "cmd_resolve_sync_conflict": return [] as T;
+    case "cmd_add_files_to_level": return { series_id: 1, lesson_ids: [], lessons_created: [], files_added: 0, sync_recommended: false } as T;
+    case "cmd_rename_course_asset": { const out = { asset_id: Number(input.asset_id), series_id: 1, file_name: String(input.new_name), relative_path: String(input.new_name), written_to_source: false }; for (const s of mockSeries) for (const l of s.levels) for (const lesson of l.lessons) for (const f of lesson.files) if (f.id === out.asset_id) f.file_name = out.file_name; return out as T; }
     default: throw { code: "ERR_INTERNAL", message: "该操作需要在 American Grove 桌面应用中使用。" };
   }
 }

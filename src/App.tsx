@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Bell, Brain, Command, Leaf, Sparkles, X } from "lucide-react";
 import { api, isTauri, toApiError } from "./lib/api";
-import type { DashboardOverview, SeriesDto, ViewName } from "./types";
+import type { DashboardOverview, SeriesDto, SyncResult, ViewName } from "./types";
 import { BrandMark, Sidebar, Spinner, type ToastData } from "./components/Ui";
 import { RightRail } from "./components/RightRail";
 import { HomeView } from "./views/HomeView";
@@ -65,9 +65,14 @@ export default function App() {
       listen<number>("due-count", (event) => { setOverview((previous) => previous ? { ...previous, review: { ...previous.review, due_count: event.payload } } : previous); }),
       listen<string>("navigate", (event) => { if (event.payload === "review") navigateTo("review", false); }),
       listen<number>("due-reminder", (event) => { notify("有 " + event.payload + " 张词卡到期了。点击通知或这里开始复习。", "info"); }),
+      listen<SyncResult>("course-sync-updated", (event) => {
+        void refreshCourses();
+        if (event.payload.conflicts.length > 0) notify(event.payload.message, "info");
+        else if (event.payload.added + event.payload.updated + event.payload.deleted + event.payload.renamed > 0) notify("自动同步：" + event.payload.message, "success");
+      }),
     ]).then((unlisteners) => { if (disposed) unlisteners.forEach((fn) => fn()); else cleanup = unlisteners; });
     return () => { disposed = true; cleanup.forEach((fn) => fn()); };
-  }, [notify]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [notify, refreshCourses]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
   useEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [view, lessonId]);

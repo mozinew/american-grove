@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use american_grove_core::db::course_sync::sync_due_courses;
 use american_grove_core::db::sm2::{due_card_ids, due_count};
 use american_grove_core::{ApiError, AppState};
 use tauri::menu::{Menu, MenuItem};
@@ -136,6 +137,37 @@ pub fn spawn_due_monitor(app: AppHandle, state: AppState) {
                 }
                 Err(error) => {
                     eprintln!("[american-grove] due scan failed: {error}");
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        }
+    });
+}
+
+pub fn spawn_course_sync_monitor(app: AppHandle, state: AppState) {
+    tauri::async_runtime::spawn(async move {
+        // Wake frequently; per-course intervals are evaluated inside the core.
+        tokio::time::sleep(Duration::from_secs(12)).await;
+        loop {
+            match sync_due_courses(&state).await {
+                Ok(results) => {
+                    for result in results {
+                        let _ = app.emit("course-sync-updated", &result);
+                        if !result.conflicts.is_empty() {
+                            let _ = app
+                                .notification()
+                                .builder()
+                                .title("American Grove · 课程同步需要选择")
+                                .body(format!(
+                                    "课程同步发现 {} 个冲突，请打开分级课程选择以外部文件夹或软件内容为准。",
+                                    result.conflicts.len()
+                                ))
+                                .show();
+                        }
+                    }
+                }
+                Err(error) => {
+                    eprintln!("[american-grove] course sync scan failed: {error}");
                 }
             }
             tokio::time::sleep(Duration::from_secs(30)).await;

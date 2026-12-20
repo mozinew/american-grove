@@ -66,6 +66,8 @@ struct StagedLevel {
 struct StagedSeries {
     title: String,
     source_type: &'static str,
+    managed_root: String,
+    sync_root: Option<String>,
     levels: Vec<StagedLevel>,
 }
 
@@ -549,6 +551,8 @@ fn build_staged_series(
     Ok(StagedSeries {
         title,
         source_type,
+        managed_root: absolute_path(root).to_string_lossy().to_string(),
+        sync_root: None,
         levels,
     })
 }
@@ -700,6 +704,25 @@ async fn persist_staged(
         .execute(&mut *tx)
         .await?;
         let series_id = series_result.last_insert_rowid();
+        sqlx::query(
+            r#"
+            INSERT INTO course_sync_settings
+                (series_id, sync_root, managed_root, auto_sync_enabled, sync_interval_sec,
+                 last_sync_status, last_sync_message, updated_at)
+            VALUES (?1, ?2, ?3, 0, 900, 'idle', ?4, ?5)
+            "#,
+        )
+        .bind(series_id)
+        .bind(&series.sync_root)
+        .bind(&series.managed_root)
+        .bind(if series.sync_root.is_some() {
+            "已导入并绑定外部同步文件夹"
+        } else {
+            "已导入到应用受管目录"
+        })
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
         let mut lessons_created = 0usize;
         let mut assets_created = 0usize;
         let mut extracted_assets = 0usize;
@@ -727,7 +750,7 @@ async fn persist_staged(
                 let lesson_id = lesson_result.last_insert_rowid();
                 lessons_created += 1;
                 for asset in &lesson.assets {
-                    sqlx::query(
+                    let asset_result = sqlx::query(
                         "INSERT INTO lesson_assets (lesson_id, asset_type, file_path, extracted_text, duration_ms, created_at) VALUES (?1, ?2, ?3, ?4, NULL, ?5)",
                     )
                     .bind(lesson_id)
@@ -737,6 +760,32 @@ async fn persist_staged(
                     .bind(now)
                     .execute(&mut *tx)
                     .await?;
+                    let asset_id = asset_result.last_insert_rowid();
+                    if let Ok(relative) =
+                        Path::new(&asset.file_path).strip_prefix(Path::new(&series.managed_root))
+                    {
+                        let relative_text = relative.to_string_lossy().replace('\\', "/");
+                        let metadata = fs::metadata(&asset.file_path)?;
+                        let checksum =
+                            crate::db::course_sync::sha256_file(Path::new(&asset.file_path))?;
+                        sqlx::query(
+                            r#"
+                            INSERT INTO course_asset_meta
+                                (asset_id, series_id, relative_path, file_name, checksum, size_bytes, mtime, origin, last_synced_at)
+                            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'import', ?8)
+                            "#,
+                        )
+                        .bind(asset_id)
+                        .bind(series_id)
+                        .bind(relative_text)
+                        .bind(relative.file_name().and_then(|value| value.to_str()).unwrap_or("file"))
+                        .bind(checksum)
+                        .bind(metadata.len() as i64)
+                        .bind(metadata.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|duration| duration.as_secs() as i64))
+                        .bind(if series.sync_root.is_some() { Some(now) } else { None })
+                        .execute(&mut *tx)
+                        .await?;
+                    }
                     assets_created += 1;
                     if asset
                         .extracted_text
@@ -799,7 +848,17 @@ pub async fn import_source(
         tokio::task::spawn_blocking(move || -> Result<Vec<StagedSeries>, ApiError> {
             if source_clone.is_dir() {
                 copy_supported_folder(&source_clone, &import_root_clone)?;
-                stage_series(&import_root_clone, &source_clone, title_hint.as_deref())
+                let mut staged =
+                    stage_series(&import_root_clone, &source_clone, title_hint.as_deref())?;
+                for series in &mut staged {
+                    let relative_root = Path::new(&series.managed_root)
+                        .strip_prefix(&import_root_clone)
+                        .map(Path::to_path_buf)
+                        .unwrap_or_default();
+                    let external_root = fs::canonicalize(source_clone.join(relative_root))?;
+                    series.sync_root = Some(external_root.to_string_lossy().to_string());
+                }
+                Ok(staged)
             } else {
                 extract_zip(&source_clone, &import_root_clone)?;
                 let effective_root = unwrap_single_directory(&import_root_clone)?;

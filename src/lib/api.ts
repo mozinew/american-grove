@@ -4,6 +4,7 @@ import type {
   ActiveFocusSessionDto, ApiErrorShape, AssetDto, BackupInfo, CompleteFocusOutput, DashboardOverview, ExpandCardOutput,
   FlashcardDto, ForestOverview, ForestTreeDto, ImportBatchOutput, LessonDetailDto, LessonDto, RestoreInfo, ReviewStats,
   SearchHitDto, SeriesDto, SettingsOverview, SubmitReviewOutput, TreeSpeciesDto, EntryType,
+  BatchUploadOutput, CourseSyncSettings, RenameAssetOutput, SyncConflictDto, SyncResult,
 } from "../types";
 
 export function isTauri(): boolean {
@@ -35,6 +36,20 @@ export const api = {
   setLessonCompleted: (lessonId: number, completed: boolean) => call<LessonDto>("cmd_set_lesson_completed", { input: { lesson_id: lessonId, completed } }),
   deleteSeries: (id: number) => call<void>("cmd_delete_series", { input: { id } }),
   deleteLesson: (id: number) => call<void>("cmd_delete_lesson", { input: { id } }),
+  createCourse: (title: string, description: string | null, sourceType: "custom" | "little_fox" = "custom") => call<number>("cmd_create_series", { input: { title, description, source_type: sourceType } }),
+  updateCourse: (id: number, title: string, description: string | null) => call<void>("cmd_update_series", { input: { id, title, description } }),
+  createLevel: (seriesId: number, levelCode: string, title: string) => call<number>("cmd_create_level", { input: { series_id: seriesId, level_code: levelCode, title, sort_order: null } }),
+  createLesson: (levelId: number, title: string) => call<number>("cmd_create_lesson", { input: { level_id: levelId, title, summary: null, duration_ms: null, sort_order: null } }),
+  updateLevelDetails: (id: number, title: string, description: string | null) => call<void>("cmd_update_level_details", { input: { id, title, description } }),
+  setCourseCover: (id: number, sourcePath: string | null) => call<string | null>("cmd_set_series_cover", { input: { id, source_path: sourcePath } }),
+  setLevelCover: (id: number, sourcePath: string | null) => call<string | null>("cmd_set_level_cover", { input: { id, source_path: sourcePath } }),
+  linkFolder: (seriesId: number, sourcePath: string) => call<CourseSyncSettings>("cmd_link_course_folder", { input: { series_id: seriesId, source_path: sourcePath } }),
+  configureAutoSync: (seriesId: number, enabled: boolean, intervalSec: number) => call<CourseSyncSettings>("cmd_configure_auto_sync", { input: { series_id: seriesId, auto_sync_enabled: enabled, sync_interval_sec: intervalSec } }),
+  syncCourse: (id: number) => call<SyncResult>("cmd_sync_course", { input: { id } }),
+  syncConflicts: (id: number) => call<SyncConflictDto[]>("cmd_sync_conflicts", { input: { id } }),
+  resolveConflict: (conflictId: number, choice: "external" | "managed") => call<SyncConflictDto[]>("cmd_resolve_sync_conflict", { input: { conflict_id: conflictId, choice } }),
+  addFilesToLevel: (levelId: number, filePaths: string[]) => call<BatchUploadOutput>("cmd_add_files_to_level", { input: { level_id: levelId, file_paths: filePaths } }),
+  renameAsset: (assetId: number, newName: string) => call<RenameAssetOutput>("cmd_rename_course_asset", { input: { asset_id: assetId, new_name: newName } }),
   abCreate: (assetId: number, startMs: number, endMs: number, label?: string) => call("cmd_ab_create", { input: { asset_id: assetId, start_ms: startMs, end_ms: endMs, label: label ?? null } }) as Promise<import("../types").AbSegmentDto>,
   abIncrement: (id: number) => call<number>("cmd_ab_increment", { input: { id } }),
   abDelete: (id: number) => call<void>("cmd_ab_delete", { input: { id } }),

@@ -5,6 +5,7 @@ mod runtime;
 
 use std::sync::Arc;
 
+use american_grove_core::db::course_sync::ensure_all_course_workspaces;
 use american_grove_core::db::settings::{ensure_mcp_token, get_mcp_config};
 use american_grove_core::db::{open_database, seed_dev_if_empty};
 use american_grove_core::mcp::http_server::start_http_server;
@@ -26,6 +27,7 @@ async fn initialize_state(app: &tauri::App) -> Result<AppState, ApiError> {
     let token = ensure_mcp_token(secrets.as_ref())?;
     let state = AppState::new(pool, token, secrets);
     demo::install_demo_assets(&state, &app_data).await?;
+    ensure_all_course_workspaces(&state, &app_data.join("library")).await?;
     Ok(state)
 }
 
@@ -76,7 +78,8 @@ pub fn run() {
                 }
             });
 
-            monitor::spawn_due_monitor(app.handle().clone(), state);
+            monitor::spawn_due_monitor(app.handle().clone(), state.clone());
+            monitor::spawn_course_sync_monitor(app.handle().clone(), state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -98,6 +101,16 @@ pub fn run() {
             commands::cmd_create_lesson,
             commands::cmd_update_lesson,
             commands::cmd_delete_lesson,
+            commands::cmd_update_level_details,
+            commands::cmd_set_series_cover,
+            commands::cmd_set_level_cover,
+            commands::cmd_link_course_folder,
+            commands::cmd_configure_auto_sync,
+            commands::cmd_sync_course,
+            commands::cmd_sync_conflicts,
+            commands::cmd_resolve_sync_conflict,
+            commands::cmd_add_files_to_level,
+            commands::cmd_rename_course_asset,
             commands::cmd_ai_expand_card,
             commands::cmd_review_due,
             commands::cmd_review_list,
